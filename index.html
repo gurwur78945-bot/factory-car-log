@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>우리공장 - 차량 출입 관리</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f1f5f9;
+        }
+        .num-font {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+        button:not(:disabled):active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body class="text-slate-900 min-h-screen flex flex-col items-center pb-12">
+
+    <!-- 앱 컨테이너 (모바일 최적화 폭) -->
+    <div class="w-full max-w-md bg-slate-100 min-h-screen flex flex-col shadow-xl">
+
+        <!-- 1. 상단 헤더: 제목, 동기화 상태, 실시간 시계 및 설정 -->
+        <header class="bg-slate-900 text-white px-5 py-4 rounded-b-3xl shadow-md sticky top-0 z-20">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-blue-500 flex items-center justify-center shadow-inner">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-black tracking-tight leading-none">우리공장</h1>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                            <span id="sync-status-label" class="text-[11px] text-slate-300 font-medium">로컬 저장 모드</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <div class="text-right">
+                        <div id="live-date" class="text-xs text-slate-300 font-medium">0000.00.00 (요일)</div>
+                        <div id="live-time" class="text-lg font-extrabold text-amber-400 num-font leading-tight">00:00:00</div>
+                    </div>
+                    <button
+                        type="button"
+                        id="open-settings-btn"
+                        aria-label="설정 열기"
+                        class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 -->
+        <main class="flex-1 px-4 pt-4 space-y-4">
+
+            <!-- 2. 차량번호 입력 및 입/출차 기록 카드 -->
+            <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="car-number" class="text-sm font-bold text-slate-600 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                        차량번호 끝 4자리
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="open-excluded-btn" class="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg hover:bg-slate-200 transition">
+                            직원차량 (<span id="excluded-count-badge">0</span>)
+                        </button>
+                        <button type="button" id="toggle-keypad-btn" class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg hover:bg-blue-100 transition">
+                            키패드
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 대형 숫자 입력창 + 지우기 버튼 -->
+                <div class="relative flex items-center mb-3">
+                    <input
+                        type="text"
+                        id="car-number"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        maxlength="4"
+                        placeholder="0000"
+                        autocomplete="off"
+                        class="w-full text-center text-5xl font-black tracking-[0.25em] py-4 px-12 bg-slate-50 border-2 border-slate-300 rounded-2xl focus:border-blue-600 focus:bg-white focus:outline-none num-font text-slate-900 placeholder:text-slate-300 transition"
+                    />
+                    <button
+                        type="button"
+                        id="clear-input-btn"
+                        aria-label="입력 지우기"
+                        class="absolute right-3 w-10 h-10 rounded-xl bg-slate-200/80 text-slate-600 hover:bg-slate-300 flex items-center justify-center transition"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- [현재 비활성화] 카메라 번호판 자동 인식 버튼 -->
+                <div class="mb-3">
+                    <button
+                        type="button"
+                        id="camera-lpr-btn"
+                        disabled
+                        class="w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-400 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed transition"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
+                        </svg>
+                        <span id="camera-lpr-label">카메라 번호판 자동 인식 (비활성화 · 준비중)</span>
+                    </button>
+                </div>
+
+                <!-- 카메라 프리뷰 영역 (ENABLE_CAMERA_LPR = true 활성화 시 표시) -->
+                <div id="camera-preview-box" class="hidden mb-3 rounded-2xl overflow-hidden bg-slate-900 relative border border-slate-700">
+                    <video id="camera-video" autoplay playsinline class="w-full h-44 object-cover"></video>
+                    <canvas id="camera-canvas" class="hidden"></canvas>
+                    <div class="p-2 flex gap-2 bg-slate-800">
+                        <button type="button" id="camera-capture-btn" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl">번호판 촬영 및 인식</button>
+                        <button type="button" id="camera-close-btn" class="px-3 py-2 bg-slate-600 hover:bg-slate-500 text-white text-xs font-bold rounded-xl">닫기</button>
+                    </div>
+                </div>
+
+                <!-- 현장 한 손 입력용 선택형 숫자 키패드 -->
+                <div id="custom-keypad" class="hidden grid grid-cols-3 gap-2 mb-4 bg-slate-100 p-2.5 rounded-2xl">
+                    <button type="button" data-num="1" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">1</button>
+                    <button type="button" data-num="2" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">2</button>
+                    <button type="button" data-num="3" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">3</button>
+                    <button type="button" data-num="4" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">4</button>
+                    <button type="button" data-num="5" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">5</button>
+                    <button type="button" data-num="6" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">6</button>
+                    <button type="button" data-num="7" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">7</button>
+                    <button type="button" data-num="8" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">8</button>
+                    <button type="button" data-num="9" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">9</button>
+                    <button type="button" id="keypad-reset" class="py-3 bg-slate-200 rounded-xl text-sm font-bold text-slate-700">전체지움</button>
+                    <button type="button" data-num="0" class="keypad-btn py-3 bg-white rounded-xl text-2xl font-extrabold text-slate-800 shadow-sm border border-slate-200">0</button>
+                    <button type="button" id="keypad-back" class="py-3 bg-slate-200 rounded-xl text-sm font-bold text-slate-700 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- 시간 설정 옵션 -->
+                <div class="mb-4 bg-slate-50 rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                            </svg>
+                            <span id="time-mode-label" class="text-xs font-bold text-slate-600">현재 시각 자동 입력</span>
+                        </div>
+                        <button type="button" id="toggle-manual-time" class="text-xs font-bold text-slate-600 underline underline-offset-2">
+                            시간 직접 수정
+                        </button>
+                    </div>
+                    <div id="manual-time-box" class="hidden mt-2.5 pt-2.5 border-t border-slate-200 flex items-center gap-2">
+                        <input type="time" id="manual-time-input" step="1" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-base font-bold num-font text-slate-800 focus:outline-none focus:border-blue-600">
+                        <button type="button" id="reset-auto-time" class="px-3 py-2 bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">자동복귀</button>
+                    </div>
+                </div>
+
+                <!-- 입차 / 출차 대형 액션 버튼 2개 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button
+                        type="button"
+                        id="btn-in"
+                        class="py-5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25 flex flex-col items-center justify-center gap-1 transition"
+                    >
+                        <span class="text-2xl font-black tracking-tight">입 차</span>
+                        <span class="text-xs font-medium text-blue-100">차량 들어옴</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btn-out"
+                        class="py-5 px-4 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/25 flex flex-col items-center justify-center gap-1 transition"
+                    >
+                        <span class="text-2xl font-black tracking-tight">출 차</span>
+                        <span class="text-xs font-medium text-orange-100">차량 나감</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- 3. 오늘의 현황 요약 카드 -->
+            <section class="grid grid-cols-3 gap-2.5">
+                <div class="bg-white rounded-2xl p-3.5 text-center shadow-sm border border-slate-200/80">
+                    <div class="text-xs font-bold text-slate-500 mb-1">오늘 입차</div>
+                    <div id="stat-in" class="text-2xl font-black text-blue-600 num-font">0</div>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 text-center shadow-sm border border-slate-200/80">
+                    <div class="text-xs font-bold text-slate-500 mb-1">오늘 출차</div>
+                    <div id="stat-out" class="text-2xl font-black text-orange-500 num-font">0</div>
+                </div>
+                <div class="bg-slate-800 text-white rounded-2xl p-3.5 text-center shadow-sm">
+                    <div class="text-xs font-bold text-slate-300 mb-1">공장 내 잔류</div>
+                    <div id="stat-stay" class="text-2xl font-black text-emerald-400 num-font">0</div>
+                </div>
+            </section>
+
+            <!-- 4. 출입 기록 내역, 검색 및 엑셀 다운로드 -->
+            <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-black text-slate-800 flex items-center gap-1.5">
+                        출입 기록 내역
+                        <span id="record-count-badge" class="text-xs font-extrabold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full num-font">0건</span>
+                    </h2>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="sync-cloud-btn" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-bold rounded-xl transition">
+                            새로고침
+                        </button>
+                        <button type="button" id="export-csv-btn" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition">
+                            엑셀저장
+                        </button>
+                        <button type="button" id="clear-all-btn" class="px-2.5 py-1.5 bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 text-xs font-bold rounded-xl transition">
+                            초기화
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 날짜 필터 및 차량번호 검색 -->
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <input
+                        type="date"
+                        id="filter-date"
+                        class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 num-font focus:outline-none focus:border-blue-500"
+                    />
+                    <div class="relative">
+                        <input
+                            type="text"
+                            id="search-input"
+                            inputmode="numeric"
+                            maxlength="4"
+                            placeholder="번호 4자리 검색"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-7 py-2 text-xs font-bold text-slate-700 num-font focus:outline-none focus:border-blue-500"
+                        />
+                        <button type="button" id="clear-search-btn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold">✕</button>
+                    </div>
+                </div>
+
+                <!-- 구분 필터 탭 (전체 / 입차 / 출차) -->
+                <div class="flex gap-1.5 mb-3 bg-slate-100 p-1 rounded-xl">
+                    <button type="button" data-filter="ALL" class="type-filter-btn flex-1 py-1.5 text-xs font-extrabold rounded-lg bg-white text-slate-900 shadow-sm">전체</button>
+                    <button type="button" data-filter="IN" class="type-filter-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-500">입차만</button>
+                    <button type="button" data-filter="OUT" class="type-filter-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-500">출차만</button>
+                </div>
+
+                <!-- 기록 리스트 영역 -->
+                <div id="record-list" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-0.5"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 알림 토스트 메시지 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 transform translate-y-2">
+        <div id="toast-box" class="bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap">
+            <span id="toast-msg">메시지</span>
+        </div>
+    </div>
+
+    <!-- 커스텀 확인 모달 -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl">
+            <h3 id="modal-title" class="text-lg font-black text-slate-900 mb-2">확인</h3>
+            <p id="modal-desc" class="text-sm text-slate-600 mb-5 leading-relaxed">진행하시겠습니까?</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="modal-cancel" class="py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200">취소</button>
+                <button type="button" id="modal-confirm" class="py-3 rounded-2xl bg-red-600 text-white font-bold text-sm hover:bg-red-700">삭제하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 직원 차량(제외 대상) 관리 모달 -->
+    <div id="excluded-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-lg font-black text-slate-900">직원 차량 제외 목록</h3>
+                <button type="button" id="close-excluded-btn" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+                등록된 차량번호는 입·출차 시 <b>기록하지 않고 자동 제외</b>됩니다. (클라우드 연결 시 모든 기기에 공유)
+            </p>
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="excluded-car-input" inputmode="numeric" maxlength="4" placeholder="끝 4자리" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold num-font focus:outline-none focus:border-blue-600">
+                <button type="button" id="add-excluded-btn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl">추가</button>
+            </div>
+            <div id="excluded-car-list" class="flex flex-wrap gap-2 max-h-44 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- 인터넷 공유(구글 시트) 설정 모달 -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-lg font-black text-slate-900">인터넷 공유 설정</h3>
+                <button type="button" id="close-settings-btn" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+                구글 Apps Script 웹 앱 URL을 입력하면 모든 기기에서 실시간으로 출입 기록과 직원 차량 제외 목록을 공유합니다.
+            </p>
+            <label for="cloud-url-input" class="block text-xs font-bold text-slate-700 mb-1">구글 Apps Script 웹 앱 URL</label>
+            <input
+                type="url"
+                id="cloud-url-input"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-600 mb-3"
+            />
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="clear-cloud-url-btn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">연결 해제</button>
+                <button type="button" id="save-cloud-url-btn" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">저장 및 연결</button>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+                <span>카메라 번호판 자동 인식</span>
+                <span id="camera-status-badge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-bold">비활성화</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. 핵심 기능 설정 (GitHub 배포 시 여기를 수정)
+        // ==========================================
+        // ① 모든 직원이 별도 설정 없이 바로 공유하려면 아래 따옴표 안에 구글 Apps Script 웹 앱 URL을 넣으세요.
+        const DEFAULT_GOOGLE_SHEET_URL = https://script.google.com/macros/s/AKfycbxRCzuMImkaH1-uCjMMLClGuf-PIec73qsF7TKBXwHJ6_Js4x9A-UYnJ6l34w5Sgy3I9g/exec'';
+
+        // ② 카메라 번호판 인식 기능 활성화 여부 (현재 비활성화: false / 추후 활성화: true)
+        const ENABLE_CAMERA_LPR = false;
+
+        // ③ 추후 연동할 번호판 인식(LPR/OCR) API 엔드포인트
+        const LPR_API_ENDPOINT = '';
+
+        // ==========================================
+        // 1. 상태 관리 및 로컬 스토리지 키
+        // ==========================================
+        const STORAGE_KEY = 'woori_factory_vehicle_logs_v1';
+        const EXCLUDED_STORAGE_KEY = 'woori_factory_excluded_cars_v1';
+        const CLOUD_URL_STORAGE_KEY = 'woori_factory_cloud_url_v1';
+
+        let records = [];
+        let excludedCars = [];
+        let isManualTime = false;
+        let currentTypeFilter = 'ALL';
+        let pendingConfirmAction = null;
+        let cameraStream = null;
+
+        // DOM 요소 참조
+        const liveDateEl = document.getElementById('live-date');
+        const liveTimeEl = document.getElementById('live-time');
+        const syncDotEl = document.getElementById('sync-dot');
+        const syncStatusLabel = document.getElementById('sync-status-label');
+        const carNumberInput = document.getElementById('car-number');
+        const clearInputBtn = document.getElementById('clear-input-btn');
+        const toggleKeypadBtn = document.getElementById('toggle-keypad-btn');
+        const customKeypad = document.getElementById('custom-keypad');
+        const toggleManualTimeBtn = document.getElementById('toggle-manual-time');
+        const manualTimeBox = document.getElementById('manual-time-box');
+        const manualTimeInput = document.getElementById('manual-time-input');
+        const resetAutoTimeBtn = document.getElementById('reset-auto-time');
+        const timeModeLabel = document.getElementById('time-mode-label');
+
+        const btnIn = document.getElementById('btn-in');
+        const btnOut = document.getElementById('btn-out');
+        const statInEl = document.getElementById('stat-in');
+        const statOutEl = document.getElementById('stat-out');
+        const statStayEl = document.getElementById('stat-stay');
+
+        const filterDateInput = document.getElementById('filter-date');
+        const searchInput = document.getElementById('search-input');
+        const clearSearchBtn = document.getElementById('clear-search-btn');
+        const recordListEl = document.getElementById('record-list');
+        const recordCountBadge = document.getElementById('record-count-badge');
+
+        const syncCloudBtn = document.getElementById('sync-cloud-btn');
+        const exportCsvBtn = document.getElementById('export-csv-btn');
+        const clearAllBtn = document.getElementById('clear-all-btn');
+
+        // 직원 차량 모달 요소
+        const excludedModal = document.getElementById('excluded-modal');
+        const openExcludedBtn = document.getElementById('open-excluded-btn');
+        const closeExcludedBtn = document.getElementById('close-excluded-btn');
+        const excludedCarInput = document.getElementById('excluded-car-input');
+        const addExcludedBtn = document.getElementById('add-excluded-btn');
+        const excludedCarListEl = document.getElementById('excluded-car-list');
+        const excludedCountBadge = document.getElementById('excluded-count-badge');
+
+        // 설정 모달 요소
+        const settingsModal = document.getElementById('settings-modal');
+        const openSettingsBtn = document.getElementById('open-settings-btn');
+        const closeSettingsBtn = document.getElementById('close-settings-btn');
+        const cloudUrlInput = document.getElementById('cloud-url-input');
+        const saveCloudUrlBtn = document.getElementById('save-cloud-url-btn');
+        const clearCloudUrlBtn = document.getElementById('clear-cloud-url-btn');
+        const cameraStatusBadge = document.getElementById('camera-status-badge');
+
+        // 카메라 LPR 요소
+        const cameraLprBtn = document.getElementById('camera-lpr-btn');
+        const cameraLprLabel = document.getElementById('camera-lpr-label');
+        const cameraPreviewBox = document.getElementById('camera-preview-box');
+        const cameraVideo = document.getElementById('camera-video');
+        const cameraCanvas = document.getElementById('camera-canvas');
+        const cameraCaptureBtn = document.getElementById('camera-capture-btn');
+        const cameraCloseBtn = document.getElementById('camera-close-btn');
+
+        // ==========================================
+        // 2. 유틸리티 함수
+        // ==========================================
+        function getCloudUrl() {
+            const saved = localStorage.getItem(CLOUD_URL_STORAGE_KEY);
+            return (saved && saved.trim()) ? saved.trim() : DEFAULT_GOOGLE_SHEET_URL.trim();
+        }
+
+        function setSyncIndicator(state, text) {
+            syncStatusLabel.textContent = text;
+            const dotColors = {
+                local: 'bg-slate-400',
+                syncing: 'bg-amber-400 animate-pulse',
+                connected: 'bg-emerald-400',
+                error: 'bg-red-500'
+            };
+            syncDotEl.className = `w-2 h-2 rounded-full ${dotColors[state] || 'bg-slate-400'}`;
+        }
+
+        function getTodayDateString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getCurrentTimeString() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        }
+
+        function updateLiveClock() {
+            const now = new Date();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            liveDateEl.textContent = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]})`;
+            liveTimeEl.textContent = getCurrentTimeString();
+        }
+
+        let toastTimer = null;
+        function showToast(message, type = 'default') {
+            const toast = document.getElementById('toast');
+            const toastBox = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = message;
+
+            toastBox.className = 'px-5 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap ';
+            if (type === 'in') toastBox.className += 'bg-blue-600 text-white';
+            else if (type === 'out') toastBox.className += 'bg-orange-600 text-white';
+            else if (type === 'error') toastBox.className += 'bg-red-600 text-white';
+            else toastBox.className += 'bg-slate-900 text-white';
+
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2200);
+        }
+
+        function openConfirmModal(title, desc, confirmBtnText, onConfirm) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-desc').textContent = desc;
+            document.getElementById('modal-confirm').textContent = confirmBtnText;
+            pendingConfirmAction = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            pendingConfirmAction = null;
+        }
+
+        // ==========================================
+        // 3. 데이터 저장 & 클라우드(구글 시트) 동기화
+        // ==========================================
+        function loadLocalData() {
+            try {
+                records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                excludedCars = JSON.parse(localStorage.getItem(EXCLUDED_STORAGE_KEY) || '[]');
+            } catch (e) {
+                records = [];
+                excludedCars = [];
+            }
+            updateExcludedBadge();
+        }
+
+        function saveLocalRecords() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        }
+
+        function saveLocalExcluded() {
+            localStorage.setItem(EXCLUDED_STORAGE_KEY, JSON.stringify(excludedCars));
+            updateExcludedBadge();
+        }
+
+        function updateExcludedBadge() {
+            excludedCountBadge.textContent = excludedCars.length;
+        }
+
+        async function syncFromCloud(showMsg = false) {
+            const url = getCloudUrl();
+            if (!url) {
+                setSyncIndicator('local', '로컬 저장 모드');
+                if (showMsg) showToast('상단 ⚙ 설정에서 구글 시트 URL을 연결하세요.');
+                return;
+            }
+            try {
+                setSyncIndicator('syncing', '동기화 중...');
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (Array.isArray(data.records)) {
+                    records = data.records.map(r => ({
+                        id: String(r.id),
+                        date: String(r.date),
+                        time: String(r.time),
+                        type: String(r.type),
+                        carNumber: String(r.carNumber).padStart(4, '0'),
+                        createdAt: Number(r.createdAt) || Date.now()
+                    }));
+                    saveLocalRecords();
+                }
+                if (Array.isArray(data.excluded)) {
+                    excludedCars = data.excluded.map(n => String(n).padStart(4, '0'));
+                    saveLocalExcluded();
+                }
+
+                renderAll();
+                setSyncIndicator('connected', '인터넷 실시간 공유 중');
+                if (showMsg) showToast('최신 데이터를 불러왔습니다.');
+            } catch (e) {
+                console.error('동기화 오류:', e);
+                setSyncIndicator('error', '연결 오류 (로컬 모드)');
+                if (showMsg) showToast('서버 연결에 실패했습니다. URL을 확인하세요.', 'error');
+            }
+        }
+
+        async function sendToCloud(payload) {
+            const url = getCloudUrl();
+            if (!url) return;
+            try {
+                setSyncIndicator('syncing', '저장 중...');
+                await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                setSyncIndicator('connected', '인터넷 실시간 공유 중');
+            } catch (e) {
+                console.error('클라우드 전송 오류:', e);
+                setSyncIndicator('error', '전송 실패 (로컬 저장됨)');
+            }
+        }
+
+        // ==========================================
+        // 4. 직원 차량 제외 관리 로직
+        // ==========================================
+        function renderExcludedList() {
+            if (excludedCars.length === 0) {
+                excludedCarListEl.innerHTML = '<p class="text-xs text-slate-400">등록된 직원 차량이 없습니다.</p>';
+                return;
+            }
+            excludedCarListEl.innerHTML = excludedCars.map(num => `
+                <span class="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl text-sm font-black text-slate-700 num-font">
+                    ${num}
+                    <button type="button" onclick="removeExcludedCar('${num}')" class="text-slate-400 hover:text-red-500 text-xs">✕</button>
+                </span>
+            `).join('');
+        }
+
+        window.removeExcludedCar = function(num) {
+            excludedCars = excludedCars.filter(c => c !== num);
+            saveLocalExcluded();
+            sendToCloud({ action: 'REMOVE_EXCLUDED', carNumber: num });
+            renderExcludedList();
+            showToast(`[${num}] 직원 차량 목록에서 삭제됨`);
+        };
+
+        // ==========================================
+        // 5. [비활성화 상태] 카메라 번호판 자동 인식 로직
+        // ==========================================
+        function initCameraLPR() {
+            if (!ENABLE_CAMERA_LPR) {
+                cameraLprBtn.disabled = true;
+                cameraStatusBadge.textContent = '비활성화';
+                return;
+            }
+
+            // ENABLE_CAMERA_LPR = true 변경 시 자동 활성화
+            cameraLprBtn.disabled = false;
+            cameraLprBtn.className = 'w-full py-2.5 px-3 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center gap-2 transition';
+            cameraLprLabel.textContent = '카메라로 번호판 자동 인식';
+            cameraStatusBadge.textContent = '활성화됨';
+            cameraStatusBadge.className = 'px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold';
+
+            cameraLprBtn.addEventListener('click', startCamera);
+            cameraCloseBtn.addEventListener('click', stopCamera);
+            cameraCaptureBtn.addEventListener('click', captureAndRecognizePlate);
+        }
+
+        async function startCamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('이 브라우저는 카메라를 지원하지 않습니다. (HTTPS 필요)', 'error');
+                return;
+            }
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment' }
+                });
+                cameraVideo.srcObject = cameraStream;
+                cameraPreviewBox.classList.remove('hidden');
+            } catch (e) {
+                showToast('카메라 접근 권한을 허용해주세요.', 'error');
+            }
+        }
+
+        function stopCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            cameraPreviewBox.classList.add('hidden');
+        }
+
+        async function captureAndRecognizePlate() {
+            if (!cameraVideo.videoWidth) return;
+            cameraCanvas.width = cameraVideo.videoWidth;
+            cameraCanvas.height = cameraVideo.videoHeight;
+            cameraCanvas.getContext('2d').drawImage(cameraVideo, 0, 0);
+            const imageBase64 = cameraCanvas.toDataURL('image/jpeg', 0.85);
+
+            showToast('번호판을 인식하는 중입니다...');
+            const detectedText = await recognizePlateFromAPI(imageBase64);
+            const match = detectedText ? detectedText.match(/\d{4}$/) : null;
+
+            if (match) {
+                const carNum = match[0];
+                if (excludedCars.includes(carNum)) {
+                    showToast(`[${carNum}] 직원 차량으로 인식되어 제외됩니다.`);
+                } else {
+                    carNumberInput.value = carNum;
+                    showToast(`번호판 인식 완료: [${carNum}]`);
+                }
+                stopCamera();
+            } else {
+                showToast('번호판을 인식하지 못했습니다. 다시 촬영해주세요.', 'error');
+            }
+        }
+
+        // 추후 OCR/LPR API(Clova OCR, Google Vision, CCTV 연동 서버 등) 연결 함수
+        async function recognizePlateFromAPI(imageBase64) {
+            if (!LPR_API_ENDPOINT) return null;
+            try {
+                const res = await fetch(LPR_API_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: imageBase64 })
+                });
+                const result = await res.json();
+                return result.plateNumber || null;
+            } catch (e) {
+                console.error('LPR API 오류:', e);
+                return null;
+            }
+        }
+
+        // ==========================================
+        // 6. 핵심 기능: 입차 / 출차 기록 추가
+        // ==========================================
+        function addRecord(type) {
+            const rawVal = carNumberInput.value.replace(/\D/g, '');
+            if (rawVal.length !== 4) {
+                showToast('차량번호 끝 4자리를 정확히 입력해주세요!', 'error');
+                carNumberInput.focus();
+                return;
+            }
+
+            // ★ 직원 차량 제외 검사: 기록·저장하지 않고 즉시 종료
+            if (excludedCars.includes(rawVal)) {
+                carNumberInput.value = '';
+                if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+                showToast(`[${rawVal}] 직원 차량은 기록에서 제외됩니다.`);
+                return;
+            }
+
+            let recordTime = getCurrentTimeString();
+            if (isManualTime && manualTimeInput.value) {
+                recordTime = manualTimeInput.value.length === 5 ? `${manualTimeInput.value}:00` : manualTimeInput.value;
+            }
+
+            const newEntry = {
+                id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                carNumber: rawVal,
+                type: type,
+                date: filterDateInput.value || getTodayDateString(),
+                time: recordTime,
+                createdAt: Date.now()
+            };
+
+            records.unshift(newEntry);
+            saveLocalRecords();
+            sendToCloud({ action: 'ADD', record: newEntry });
+
+            carNumberInput.value = '';
+            if (navigator.vibrate) navigator.vibrate(40);
+
+            const label = type === 'IN' ? '입차' : '출차';
+            showToast(`[${rawVal}] ${label} 기록 완료 (${recordTime.slice(0, 5)})`, type === 'IN' ? 'in' : 'out');
+            renderAll();
+        }
+
+        function deleteRecord(id) {
+            records = records.filter(item => item.id !== id);
+            saveLocalRecords();
+            sendToCloud({ action: 'DELETE', id: id });
+            renderAll();
+            showToast('기록이 삭제되었습니다.');
+        }
+
+        // ==========================================
+        // 7. 통계 및 목록 렌더링
+        // ==========================================
+        function renderStats() {
+            const selectedDate = filterDateInput.value || getTodayDateString();
+            const dayRecords = records.filter(r => r.date === selectedDate);
+
+            const inCount = dayRecords.filter(r => r.type === 'IN').length;
+            const outCount = dayRecords.filter(r => r.type === 'OUT').length;
+
+            const sortedAsc = [...dayRecords].sort((a, b) => a.time.localeCompare(b.time) || a.createdAt - b.createdAt);
+            const carStatusMap = {};
+            sortedAsc.forEach(r => { carStatusMap[r.carNumber] = r.type; });
+            const stayCount = Object.values(carStatusMap).filter(status => status === 'IN').length;
+
+            statInEl.textContent = inCount;
+            statOutEl.textContent = outCount;
+            statStayEl.textContent = stayCount;
+        }
+
+        function renderList() {
+            const selectedDate = filterDateInput.value;
+            const keyword = searchInput.value.replace(/\D/g, '');
+
+            const filtered = records.filter(item => {
+                const matchDate = selectedDate ? item.date === selectedDate : true;
+                const matchKeyword = keyword ? item.carNumber.includes(keyword) : true;
+                const matchType = currentTypeFilter === 'ALL' ? true : item.type === currentTypeFilter;
+                return matchDate && matchKeyword && matchType;
+            });
+
+            filtered.sort((a, b) => b.time.localeCompare(a.time) || b.createdAt - a.createdAt);
+            recordCountBadge.textContent = `${filtered.length}건`;
+
+            if (filtered.length === 0) {
+                recordListEl.innerHTML = `
+                    <div class="py-10 text-center text-slate-400">
+                        <div class="text-3xl mb-2">🚛</div>
+                        <p class="text-sm font-bold">기록된 출입 내역이 없습니다.</p>
+                        <p class="text-xs mt-1">위에서 차량번호 4자리를 입력해 기록하세요.</p>
+                    </div>`;
+                return;
+            }
+
+            recordListEl.innerHTML = filtered.map(item => {
+                const isIn = item.type === 'IN';
+                const badgeClass = isIn ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-orange-100 text-orange-700 border-orange-200';
+                const badgeText = isIn ? '입 차' : '출 차';
+                const borderAccent = isIn ? 'border-l-blue-600' : 'border-l-orange-500';
+
+                return `
+                    <div class="flex items-center justify-between bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 border-l-4 ${borderAccent} rounded-2xl px-4 py-3 transition">
+                        <div class="flex items-center gap-3.5">
+                            <span class="px-2.5 py-1 rounded-xl text-xs font-black border ${badgeClass}">${badgeText}</span>
+                            <div>
+                                <div class="text-2xl font-black tracking-wider text-slate-900 num-font leading-none">${item.carNumber}</div>
+                                <div class="text-[11px] font-medium text-slate-500 mt-1 num-font">${item.date} · <span class="font-bold text-slate-700">${item.time}</span></div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="requestDeleteSingle('${item.id}', '${item.carNumber}', '${badgeText}')" aria-label="기록 삭제" class="p-2.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                            </svg>
+                        </button>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderAll() {
+            renderStats();
+            renderList();
+        }
+
+        window.requestDeleteSingle = function(id, carNum, typeLabel) {
+            openConfirmModal('기록 삭제', `[${carNum}] ${typeLabel} 기록을 삭제하시겠습니까?`, '삭제', () => deleteRecord(id));
+        };
+
+        // ==========================================
+        // 8. 엑셀(CSV) 다운로드 및 이벤트 리스너
+        // ==========================================
+        function exportToCSV() {
+            const selectedDate = filterDateInput.value;
+            const targetRecords = selectedDate ? records.filter(r => r.date === selectedDate) : records;
+            if (targetRecords.length === 0) {
+                showToast('내보낼 기록이 없습니다.', 'error');
+                return;
+            }
+            let csvContent = '\uFEFF날짜,시간,구분,차량번호(끝4자리)\n';
+            [...targetRecords]
+                .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+                .forEach(r => { csvContent += `${r.date},${r.time},${r.type === 'IN' ? '입차' : '출차'},"${r.carNumber}"\n`; });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `우리공장_차량출입기록_${selectedDate || getTodayDateString()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('엑셀(CSV) 파일이 저장되었습니다.');
+        }
+
+        carNumberInput.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+        clearInputBtn.addEventListener('click', () => { carNumberInput.value = ''; carNumberInput.focus(); });
+
+        toggleKeypadBtn.addEventListener('click', () => {
+            const isHidden = customKeypad.classList.toggle('hidden');
+            toggleKeypadBtn.textContent = isHidden ? '키패드' : '닫기';
+        });
+
+        document.querySelectorAll('.keypad-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (carNumberInput.value.length < 4) {
+                    carNumberInput.value += btn.dataset.num;
+                    if (navigator.vibrate) navigator.vibrate(20);
+                }
+            });
+        });
+        document.getElementById('keypad-back').addEventListener('click', () => { carNumberInput.value = carNumberInput.value.slice(0, -1); });
+        document.getElementById('keypad-reset').addEventListener('click', () => { carNumberInput.value = ''; });
+
+        // 직원 차량 모달 이벤트
+        openExcludedBtn.addEventListener('click', () => {
+            renderExcludedList();
+            excludedModal.classList.remove('hidden');
+            excludedCarInput.focus();
+        });
+        closeExcludedBtn.addEventListener('click', () => excludedModal.classList.add('hidden'));
+        excludedCarInput.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+        addExcludedBtn.addEventListener('click', () => {
+            const val = excludedCarInput.value.replace(/\D/g, '');
+            if (val.length !== 4) { showToast('4자리 숫자를 입력해주세요.', 'error'); return; }
+            if (excludedCars.includes(val)) { showToast('이미 등록된 번호입니다.'); return; }
+            excludedCars.push(val);
+            saveLocalExcluded();
+            sendToCloud({ action: 'ADD_EXCLUDED', carNumber: val });
+            excludedCarInput.value = '';
+            renderExcludedList();
+            showToast(`[${val}] 직원 차량으로 등록됨`);
+        });
+
+        // 설정 모달 이벤트
+        openSettingsBtn.addEventListener('click', () => {
+            cloudUrlInput.value = getCloudUrl();
+            settingsModal.classList.remove('hidden');
+        });
+        closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+        saveCloudUrlBtn.addEventListener('click', () => {
+            const url = cloudUrlInput.value.trim();
+            if (!url.startsWith('https://script.google.com/')) {
+                showToast('올바른 구글 Apps Script URL을 입력해주세요.', 'error');
+                return;
+            }
+            localStorage.setItem(CLOUD_URL_STORAGE_KEY, url);
+            settingsModal.classList.add('hidden');
+            syncFromCloud(true);
+        });
+        clearCloudUrlBtn.addEventListener('click', () => {
+            localStorage.removeItem(CLOUD_URL_STORAGE_KEY);
+            cloudUrlInput.value = '';
+            setSyncIndicator('local', '로컬 저장 모드');
+            settingsModal.classList.add('hidden');
+            showToast('클라우드 연결이 해제되었습니다.');
+        });
+
+        // 시간 수동 수정
+        toggleManualTimeBtn.addEventListener('click', () => {
+            isManualTime = !isManualTime;
+            manualTimeBox.classList.toggle('hidden', !isManualTime);
+            if (isManualTime) {
+                manualTimeInput.value = getCurrentTimeString();
+                timeModeLabel.textContent = '수동 시간 지정 중';
+                timeModeLabel.classList.replace('text-slate-600', 'text-blue-600');
+                toggleManualTimeBtn.textContent = '닫기';
+            } else {
+                timeModeLabel.textContent = '현재 시각 자동 입력';
+                timeModeLabel.classList.replace('text-blue-600', 'text-slate-600');
+                toggleManualTimeBtn.textContent = '시간 직접 수정';
+            }
+        });
+        resetAutoTimeBtn.addEventListener('click', () => {
+            isManualTime = false;
+            manualTimeBox.classList.add('hidden');
+            timeModeLabel.textContent = '현재 시각 자동 입력';
+            timeModeLabel.classList.replace('text-blue-600', 'text-slate-600');
+            toggleManualTimeBtn.textContent = '시간 직접 수정';
+        });
+
+        btnIn.addEventListener('click', () => addRecord('IN'));
+        btnOut.addEventListener('click', () => addRecord('OUT'));
+        filterDateInput.addEventListener('change', renderAll);
+
+        searchInput.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+            clearSearchBtn.classList.toggle('hidden', e.target.value.length === 0);
+            renderList();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            renderList();
+        });
+
+        document.querySelectorAll('.type-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTypeFilter = btn.dataset.filter;
+                document.querySelectorAll('.type-filter-btn').forEach(b => {
+                    b.className = 'type-filter-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-500';
+                });
+                btn.className = 'type-filter-btn flex-1 py-1.5 text-xs font-extrabold rounded-lg bg-white text-slate-900 shadow-sm';
+                renderList();
+            });
+        });
+
+        syncCloudBtn.addEventListener('click', () => syncFromCloud(true));
+        exportCsvBtn.addEventListener('click', exportToCSV);
+        clearAllBtn.addEventListener('click', () => {
+            const selectedDate = filterDateInput.value;
+            if (!selectedDate) return;
+            openConfirmModal('당일 기록 전체 초기화', `${selectedDate}의 모든 출입 기록을 삭제하시겠습니까?`, '전체 삭제', () => {
+                records = records.filter(r => r.date !== selectedDate);
+                saveLocalRecords();
+                sendToCloud({ action: 'CLEAR_DATE', date: selectedDate });
+                renderAll();
+                showToast('해당 날짜의 기록이 초기화되었습니다.');
+            });
+        });
+
+        document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('modal-confirm').addEventListener('click', () => {
+            if (pendingConfirmAction) pendingConfirmAction();
+            closeConfirmModal();
+        });
+
+        // ==========================================
+        // 9. 초기화 실행
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            filterDateInput.value = getTodayDateString();
+            updateLiveClock();
+            setInterval(updateLiveClock, 1000);
+            loadLocalData();
+            initCameraLPR();
+            renderAll();
+            syncFromCloud(false);
+        });
+    </script>
+</body>
+</html>
