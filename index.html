@@ -40,7 +40,7 @@
                         <h1 class="text-xl font-black tracking-tight leading-none">우리공장</h1>
                         <div class="flex items-center gap-1.5 mt-1">
                             <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                            <span id="sync-status-label" class="text-[11px] text-slate-300 font-medium">로컬 저장 모드</span>
+                            <span id="sync-status-label" class="text-[11px] text-slate-300 font-medium">연결 확인 중...</span>
                         </div>
                     </div>
                 </div>
@@ -322,7 +322,7 @@
                 class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-600 mb-3"
             />
             <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="clear-cloud-url-btn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">연결 해제</button>
+                <button type="button" id="clear-cloud-url-btn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">기본 URL 복원</button>
                 <button type="button" id="save-cloud-url-btn" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">저장 및 연결</button>
             </div>
             <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
@@ -334,9 +334,9 @@
 
     <script>
         // ==========================================
-        // 0. 핵심 기능 설정
+        // 0. 핵심 기능 설정 (구글 시트 URL 적용 완료)
         // ==========================================
-        const DEFAULT_GOOGLE_SHEET_URL = '';
+        const DEFAULT_GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxRCzuMImkaH1-uCjMMLClGuf-PIec73qsF7TKBXwHJ6_Js4x9A-UYnJ6l34w5Sgy3I9g/exec';
         const ENABLE_CAMERA_LPR = false;
         const LPR_API_ENDPOINT = '';
 
@@ -694,7 +694,6 @@
         // 6. 핵심 기능: 입차 / 출차 기록 추가 및 검증
         // ==========================================
         function isVehicleCurrentlyIn(fullPlate) {
-            // 전체 기록을 시간순으로 정렬해 해당 차량의 마지막 상태 확인
             const carLogs = records
                 .filter(r => r.carNumber === fullPlate)
                 .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.createdAt - b.createdAt);
@@ -715,21 +714,18 @@
             const back = carBackInput.value.replace(/\D/g, '');
             const driverName = driverNameInput.value.trim();
 
-            // 1) 앞자리 숫자(2~3자리) 검증
             if (front.length < 2 || front.length > 3) {
                 showToast('앞자리 숫자(2~3자리)를 입력해주세요!', 'error');
                 carFrontInput.focus();
                 return;
             }
 
-            // 2) 한글 1글자 필수 검증
             if (!/^[가-힣]$/.test(kor)) {
                 showToast('차량번호 한글 1글자를 정확히 입력해주세요!', 'error');
                 carKorInput.focus();
                 return;
             }
 
-            // 3) 뒤 숫자 4자리 필수 검증
             if (back.length !== 4) {
                 showToast('뒤 숫자 4자리를 모두 입력해야 저장됩니다!', 'error');
                 carBackInput.focus();
@@ -738,7 +734,6 @@
 
             const fullPlate = `${front}${kor} ${back}`;
 
-            // 4) 직원 차량 제외 검사
             if (isExcludedCar(fullPlate, back)) {
                 clearInputs();
                 if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
@@ -746,7 +741,6 @@
                 return;
             }
 
-            // 5) 출차 시 미입차 차량 차단
             if (type === 'OUT' && !isVehicleCurrentlyIn(fullPlate)) {
                 if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
                 showToast(`[${fullPlate}] 입차 기록이 없어 출차할 수 없습니다!`, 'error');
@@ -903,14 +897,12 @@
             showToast('엑셀(CSV) 파일이 저장되었습니다.');
         }
 
-        // 입력 필터링 및 자동 포커스 이동
         carFrontInput.addEventListener('input', (e) => {
             e.target.value = e.target.value.replace(/\D/g, '').slice(0, 3);
             if (e.target.value.length === 3) carKorInput.focus();
         });
 
         carKorInput.addEventListener('input', (e) => {
-            // 한글 조합 중에는 방해하지 않고 완성된 1글자일 때 다음 칸 이동
             if (/^[가-힣]$/.test(e.target.value)) {
                 carBackInput.focus();
             }
@@ -962,10 +954,10 @@
         });
         clearCloudUrlBtn.addEventListener('click', () => {
             localStorage.removeItem(CLOUD_URL_STORAGE_KEY);
-            cloudUrlInput.value = '';
-            setSyncIndicator('local', '로컬 저장 모드');
+            cloudUrlInput.value = DEFAULT_GOOGLE_SHEET_URL;
             settingsModal.classList.add('hidden');
-            showToast('클라우드 연결이 해제되었습니다.');
+            syncFromCloud(true);
+            showToast('기본 구글 시트 URL로 복원되었습니다.');
         });
 
         // 시간 수동 수정
