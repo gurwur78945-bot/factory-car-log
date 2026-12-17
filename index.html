@@ -83,7 +83,7 @@
                     </div>
                 </div>
 
-                <!-- 차량번호 3분할 입력창: 앞 3자리 + 한글 1자 + 뒤 4자리 -->
+                <!-- 차량번호 3분할 입력창: 앞 2~3자리 + 한글 1자 + 뒤 4자리 -->
                 <div class="grid grid-cols-12 gap-2 mb-3">
                     <div class="col-span-4">
                         <input
@@ -149,7 +149,7 @@
                     </button>
                 </div>
 
-                <!-- 카메라 프리뷰 영역 (ENABLE_CAMERA_LPR = true 활성화 시 표시) -->
+                <!-- 카메라 프리뷰 영역 -->
                 <div id="camera-preview-box" class="hidden mb-3 rounded-2xl overflow-hidden bg-slate-900 relative border border-slate-700">
                     <video id="camera-video" autoplay playsinline class="w-full h-44 object-cover"></video>
                     <canvas id="camera-canvas" class="hidden"></canvas>
@@ -178,7 +178,7 @@
                     </div>
                 </div>
 
-                <!-- 입차 / 출차 대형 액션 버튼 2개 -->
+                <!-- 입차 / 출차 버튼 -->
                 <div class="grid grid-cols-2 gap-3">
                     <button
                         type="button"
@@ -203,11 +203,11 @@
             <!-- 3. 오늘의 현황 요약 카드 -->
             <section class="grid grid-cols-3 gap-2.5">
                 <div class="bg-white rounded-2xl p-3.5 text-center shadow-sm border border-slate-200/80">
-                    <div class="text-xs font-bold text-slate-500 mb-1">오늘 입차</div>
+                    <div id="stat-in-label" class="text-xs font-bold text-slate-500 mb-1">오늘 입차</div>
                     <div id="stat-in" class="text-2xl font-black text-blue-600 num-font">0</div>
                 </div>
                 <div class="bg-white rounded-2xl p-3.5 text-center shadow-sm border border-slate-200/80">
-                    <div class="text-xs font-bold text-slate-500 mb-1">오늘 출차</div>
+                    <div id="stat-out-label" class="text-xs font-bold text-slate-500 mb-1">오늘 출차</div>
                     <div id="stat-out" class="text-2xl font-black text-orange-500 num-font">0</div>
                 </div>
                 <div class="bg-slate-800 text-white rounded-2xl p-3.5 text-center shadow-sm">
@@ -236,22 +236,29 @@
                     </div>
                 </div>
 
-                <!-- 날짜 필터 및 검색 (번호/이름) -->
-                <div class="grid grid-cols-2 gap-2 mb-3">
+                <!-- 날짜 필터 (+전체날짜 토글) 및 검색 -->
+                <div class="flex gap-2 mb-2">
                     <input
                         type="date"
                         id="filter-date"
-                        class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 num-font focus:outline-none focus:border-blue-500"
+                        class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 num-font focus:outline-none focus:border-blue-500"
                     />
-                    <div class="relative">
-                        <input
-                            type="text"
-                            id="search-input"
-                            placeholder="번호 또는 이름 검색"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-7 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
-                        />
-                        <button type="button" id="clear-search-btn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold">✕</button>
-                    </div>
+                    <button
+                        type="button"
+                        id="toggle-all-dates-btn"
+                        class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl whitespace-nowrap transition"
+                    >
+                        전체날짜
+                    </button>
+                </div>
+                <div class="relative mb-3">
+                    <input
+                        type="text"
+                        id="search-input"
+                        placeholder="차량번호 또는 이름 검색"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-7 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
+                    />
+                    <button type="button" id="clear-search-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold">✕</button>
                 </div>
 
                 <!-- 구분 필터 탭 -->
@@ -344,12 +351,14 @@
         // 1. 상태 관리 및 로컬 스토리지 키
         // ==========================================
         const STORAGE_KEY = 'woori_factory_vehicle_logs_v2';
+        const LEGACY_STORAGE_KEY = 'woori_factory_vehicle_logs_v1';
         const EXCLUDED_STORAGE_KEY = 'woori_factory_excluded_cars_v2';
         const CLOUD_URL_STORAGE_KEY = 'woori_factory_cloud_url_v1';
 
         let records = [];
         let excludedCars = [];
         let isManualTime = false;
+        let showAllDates = false;
         let currentTypeFilter = 'ALL';
         let pendingConfirmAction = null;
         let cameraStream = null;
@@ -374,11 +383,14 @@
 
         const btnIn = document.getElementById('btn-in');
         const btnOut = document.getElementById('btn-out');
+        const statInLabel = document.getElementById('stat-in-label');
+        const statOutLabel = document.getElementById('stat-out-label');
         const statInEl = document.getElementById('stat-in');
         const statOutEl = document.getElementById('stat-out');
         const statStayEl = document.getElementById('stat-stay');
 
         const filterDateInput = document.getElementById('filter-date');
+        const toggleAllDatesBtn = document.getElementById('toggle-all-dates-btn');
         const searchInput = document.getElementById('search-input');
         const clearSearchBtn = document.getElementById('clear-search-btn');
         const recordListEl = document.getElementById('record-list');
@@ -413,8 +425,93 @@
         const cameraCloseBtn = document.getElementById('camera-close-btn');
 
         // ==========================================
-        // 2. 유틸리티 함수
+        // 2. 날짜/시간 정규화 및 유틸리티 함수
+        //    (구글 시트 Date 자동변환 오류 방지)
         // ==========================================
+        function normalizeDateStr(val) {
+            if (!val) return getTodayDateString();
+            const s = String(val).trim();
+
+            // 1) 이미 YYYY-MM-DD 형식인 경우
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+            // 2) YYYY.MM.DD / YYYY/MM/DD / YYYY. M. D 형식
+            const sepMatch = s.match(/^(\d{4})[-./\s]+(\d{1,2})[-./\s]+(\d{1,2})/);
+            if (sepMatch) {
+                return `${sepMatch[1]}-${sepMatch[2].padStart(2, '0')}-${sepMatch[3].padStart(2, '0')}`;
+            }
+
+            // 3) 구글 시트가 Date 객체 문자열로 변환한 경우 (예: "Thu Dec 17 2026 00:00:00 GMT+0900..." 또는 ISO)
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) {
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            }
+
+            return s;
+        }
+
+        function normalizeTimeStr(val) {
+            if (!val) return '00:00:00';
+            const s = String(val).trim();
+
+            // 1) 이미 HH:MM:SS 형식
+            if (/^\d{2}:\d{2}:\d{2}$/.test(s)) return s;
+            if (/^\d{2}:\d{2}$/.test(s)) return `${s}:00`;
+
+            // 2) 구글 시트 시간 셀 문자열("Sat Dec 30 1899 14:23:05 GMT+0900...")은
+            //    1899년 타임존 오차 방지를 위해 HH:MM:SS 패턴을 직접 추출
+            if (s.includes('GMT') || s.includes('1899')) {
+                const gmtTime = s.match(/(\d{1,2}):(\d{2}):(\d{2})/);
+                if (gmtTime) {
+                    return `${gmtTime[1].padStart(2, '0')}:${gmtTime[2]}:${gmtTime[3]}`;
+                }
+            }
+
+            // 3) 한글 오전/오후 형식 ("오후 2:15:30")
+            const koMatch = s.match(/(오전|오후)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (koMatch) {
+                let hh = parseInt(koMatch[2], 10);
+                if (koMatch[1] === '오후' && hh < 12) hh += 12;
+                if (koMatch[1] === '오전' && hh === 12) hh = 0;
+                return `${String(hh).padStart(2, '0')}:${koMatch[3]}:${(koMatch[4] || '00').padStart(2, '0')}`;
+            }
+
+            // 4) ISO 문자열 등 Date 파싱
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) {
+                return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+            }
+
+            const plainMatch = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (plainMatch) {
+                return `${plainMatch[1].padStart(2, '0')}:${plainMatch[2]}:${(plainMatch[3] || '00').padStart(2, '0')}`;
+            }
+
+            return s;
+        }
+
+        function normalizeTypeStr(val) {
+            const s = String(val || '').trim().toUpperCase();
+            if (s === 'IN' || s.includes('입차')) return 'IN';
+            if (s === 'OUT' || s.includes('출차')) return 'OUT';
+            return 'IN';
+        }
+
+        function normalizeRecord(r) {
+            return {
+                id: String(r.id || Date.now() + Math.random()),
+                date: normalizeDateStr(r.date),
+                time: normalizeTimeStr(r.time),
+                type: normalizeTypeStr(r.type),
+                carNumber: String(r.carNumber || '').replace(/^'/, '').trim(),
+                driverName: String(r.driverName || '').trim(),
+                createdAt: Number(r.createdAt) || Date.now()
+            };
+        }
+
         function getCloudUrl() {
             const saved = localStorage.getItem(CLOUD_URL_STORAGE_KEY);
             return (saved && saved.trim()) ? saved.trim() : DEFAULT_GOOGLE_SHEET_URL.trim();
@@ -497,7 +594,10 @@
         // ==========================================
         function loadLocalData() {
             try {
-                records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                const rawV2 = localStorage.getItem(STORAGE_KEY);
+                const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+                let parsed = rawV2 ? JSON.parse(rawV2) : (rawV1 ? JSON.parse(rawV1) : []);
+                records = Array.isArray(parsed) ? parsed.map(normalizeRecord) : [];
                 excludedCars = JSON.parse(localStorage.getItem(EXCLUDED_STORAGE_KEY) || '[]');
             } catch (e) {
                 records = [];
@@ -532,33 +632,41 @@
             }
             try {
                 setSyncIndicator('syncing', '동기화 중...');
-                const res = await fetch(url);
+                // 캐시 방지 파라미터 추가
+                const fetchUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+                const res = await fetch(fetchUrl, { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+
                 const data = await res.json();
 
-                if (Array.isArray(data.records)) {
-                    records = data.records.map(r => ({
-                        id: String(r.id),
-                        date: String(r.date),
-                        time: String(r.time),
-                        type: String(r.type),
-                        carNumber: String(r.carNumber),
-                        driverName: String(r.driverName || ''),
-                        createdAt: Number(r.createdAt) || Date.now()
-                    }));
+                // 구버전(배열) 및 신버전({ records, excluded }) 응답 모두 호환
+                const rawRecords = Array.isArray(data)
+                    ? data
+                    : (Array.isArray(data.records) ? data.records : null);
+
+                if (rawRecords !== null) {
+                    const cloudRecords = rawRecords
+                        .filter(r => r && r.carNumber)
+                        .map(normalizeRecord);
+
+                    records = cloudRecords;
                     saveLocalRecords();
                 }
-                if (Array.isArray(data.excluded)) {
-                    excludedCars = data.excluded.map(n => String(n));
+
+                if (data && Array.isArray(data.excluded)) {
+                    excludedCars = data.excluded
+                        .map(n => String(n).replace(/^'/, '').trim())
+                        .filter(Boolean);
                     saveLocalExcluded();
                 }
 
                 renderAll();
                 setSyncIndicator('connected', '인터넷 실시간 공유 중');
-                if (showMsg) showToast('최신 데이터를 불러왔습니다.');
+                if (showMsg) showToast(`동기화 완료 (총 ${records.length}건)`);
             } catch (e) {
                 console.error('동기화 오류:', e);
-                setSyncIndicator('error', '연결 오류 (로컬 모드)');
-                if (showMsg) showToast('서버 연결에 실패했습니다. URL을 확인하세요.', 'error');
+                setSyncIndicator('error', '연결 오류 (로컬 유지)');
+                if (showMsg) showToast('서버 동기화 실패 - 로컬 기록을 유지합니다.', 'error');
             }
         }
 
@@ -566,16 +674,18 @@
             const url = getCloudUrl();
             if (!url) return;
             try {
-                setSyncIndicator('syncing', '저장 중...');
-                await fetch(url, {
+                setSyncIndicator('syncing', '서버 저장 중...');
+                const res = await fetch(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload)
                 });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
                 setSyncIndicator('connected', '인터넷 실시간 공유 중');
             } catch (e) {
                 console.error('클라우드 전송 오류:', e);
-                setSyncIndicator('error', '전송 실패 (로컬 저장됨)');
+                setSyncIndicator('error', '서버 전송 실패 (로컬 저장됨)');
+                showToast('구글 시트 전송 실패 (기기에만 저장됨)', 'error');
             }
         }
 
@@ -694,8 +804,9 @@
         // 6. 핵심 기능: 입차 / 출차 기록 추가 및 검증
         // ==========================================
         function isVehicleCurrentlyIn(fullPlate) {
+            const normalizedTarget = fullPlate.replace(/\s+/g, '');
             const carLogs = records
-                .filter(r => r.carNumber === fullPlate)
+                .filter(r => r.carNumber.replace(/\s+/g, '') === normalizedTarget)
                 .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.createdAt - b.createdAt);
             if (carLogs.length === 0) return false;
             return carLogs[carLogs.length - 1].type === 'IN';
@@ -752,12 +863,14 @@
                 recordTime = manualTimeInput.value.length === 5 ? `${manualTimeInput.value}:00` : manualTimeInput.value;
             }
 
+            const recordDate = (!showAllDates && filterDateInput.value) ? filterDateInput.value : getTodayDateString();
+
             const newEntry = {
                 id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
                 carNumber: fullPlate,
                 driverName: driverName,
                 type: type,
-                date: filterDateInput.value || getTodayDateString(),
+                date: recordDate,
                 time: recordTime,
                 createdAt: Date.now()
             };
@@ -785,16 +898,43 @@
         // ==========================================
         // 7. 통계 및 목록 렌더링
         // ==========================================
+        function updateAllDatesBtnUI() {
+            if (showAllDates) {
+                toggleAllDatesBtn.textContent = '오늘만';
+                toggleAllDatesBtn.className = 'px-3 py-2 bg-blue-600 text-white text-xs font-bold rounded-xl whitespace-nowrap transition';
+                filterDateInput.disabled = true;
+                filterDateInput.classList.add('opacity-50');
+                statInLabel.textContent = '전체 입차';
+                statOutLabel.textContent = '전체 출차';
+            } else {
+                toggleAllDatesBtn.textContent = '전체날짜';
+                toggleAllDatesBtn.className = 'px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl whitespace-nowrap transition';
+                filterDateInput.disabled = false;
+                filterDateInput.classList.remove('opacity-50');
+                statInLabel.textContent = '선택일 입차';
+                statOutLabel.textContent = '선택일 출차';
+            }
+        }
+
+        window.enableShowAllDates = function() {
+            showAllDates = true;
+            updateAllDatesBtnUI();
+            renderAll();
+        };
+
         function renderStats() {
             const selectedDate = filterDateInput.value || getTodayDateString();
-            const dayRecords = records.filter(r => r.date === selectedDate);
+            const targetRecords = showAllDates
+                ? records
+                : records.filter(r => r.date === selectedDate);
 
-            const inCount = dayRecords.filter(r => r.type === 'IN').length;
-            const outCount = dayRecords.filter(r => r.type === 'OUT').length;
+            const inCount = targetRecords.filter(r => r.type === 'IN').length;
+            const outCount = targetRecords.filter(r => r.type === 'OUT').length;
 
-            const sortedAsc = [...dayRecords].sort((a, b) => a.time.localeCompare(b.time) || a.createdAt - b.createdAt);
+            // 공장 내 잔류는 전체 기록 기준 마지막 상태가 IN인 차량 수
+            const sortedAsc = [...records].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.createdAt - b.createdAt);
             const carStatusMap = {};
-            sortedAsc.forEach(r => { carStatusMap[r.carNumber] = r.type; });
+            sortedAsc.forEach(r => { carStatusMap[r.carNumber.replace(/\s+/g, '')] = r.type; });
             const stayCount = Object.values(carStatusMap).filter(status => status === 'IN').length;
 
             statInEl.textContent = inCount;
@@ -807,7 +947,7 @@
             const keyword = searchInput.value.trim().toLowerCase();
 
             const filtered = records.filter(item => {
-                const matchDate = selectedDate ? item.date === selectedDate : true;
+                const matchDate = (!showAllDates && selectedDate) ? item.date === selectedDate : true;
                 const matchKeyword = keyword
                     ? (item.carNumber.toLowerCase().includes(keyword) || (item.driverName || '').toLowerCase().includes(keyword))
                     : true;
@@ -815,15 +955,21 @@
                 return matchDate && matchKeyword && matchType;
             });
 
-            filtered.sort((a, b) => b.time.localeCompare(a.time) || b.createdAt - a.createdAt);
+            filtered.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || b.createdAt - a.createdAt);
             recordCountBadge.textContent = `${filtered.length}건`;
 
             if (filtered.length === 0) {
+                const otherDateCount = (!showAllDates && records.length > 0 && !keyword) ? records.length : 0;
+                const otherBtnHtml = otherDateCount > 0
+                    ? `<button type="button" onclick="enableShowAllDates()" class="mt-3 px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-bold rounded-xl transition">다른 날짜 기록 ${otherDateCount}건 모두 보기</button>`
+                    : '';
+
                 recordListEl.innerHTML = `
                     <div class="py-10 text-center text-slate-400">
                         <div class="text-3xl mb-2">🚛</div>
                         <p class="text-sm font-bold">기록된 출입 내역이 없습니다.</p>
                         <p class="text-xs mt-1">위에서 차량번호를 입력해 기록하세요.</p>
+                        ${otherBtnHtml}
                     </div>`;
                 return;
             }
@@ -872,7 +1018,9 @@
         // ==========================================
         function exportToCSV() {
             const selectedDate = filterDateInput.value;
-            const targetRecords = selectedDate ? records.filter(r => r.date === selectedDate) : records;
+            const targetRecords = (!showAllDates && selectedDate)
+                ? records.filter(r => r.date === selectedDate)
+                : records;
             if (targetRecords.length === 0) {
                 showToast('내보낼 기록이 없습니다.', 'error');
                 return;
@@ -889,7 +1037,8 @@
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.setAttribute('href', url);
-            link.setAttribute('download', `우리공장_차량출입기록_${selectedDate || getTodayDateString()}.csv`);
+            const suffix = showAllDates ? '전체' : (selectedDate || getTodayDateString());
+            link.setAttribute('download', `우리공장_차량출입기록_${suffix}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -985,7 +1134,21 @@
 
         btnIn.addEventListener('click', () => addRecord('IN'));
         btnOut.addEventListener('click', () => addRecord('OUT'));
-        filterDateInput.addEventListener('change', renderAll);
+
+        filterDateInput.addEventListener('change', () => {
+            showAllDates = false;
+            updateAllDatesBtnUI();
+            renderAll();
+        });
+
+        toggleAllDatesBtn.addEventListener('click', () => {
+            showAllDates = !showAllDates;
+            if (!showAllDates && !filterDateInput.value) {
+                filterDateInput.value = getTodayDateString();
+            }
+            updateAllDatesBtnUI();
+            renderAll();
+        });
 
         searchInput.addEventListener('input', (e) => {
             clearSearchBtn.classList.toggle('hidden', e.target.value.length === 0);
@@ -1011,8 +1174,7 @@
         syncCloudBtn.addEventListener('click', () => syncFromCloud(true));
         exportCsvBtn.addEventListener('click', exportToCSV);
         clearAllBtn.addEventListener('click', () => {
-            const selectedDate = filterDateInput.value;
-            if (!selectedDate) return;
+            const selectedDate = filterDateInput.value || getTodayDateString();
             openConfirmModal('당일 기록 전체 초기화', `${selectedDate}의 모든 출입 기록을 삭제하시겠습니까?`, '전체 삭제', () => {
                 records = records.filter(r => r.date !== selectedDate);
                 saveLocalRecords();
@@ -1033,6 +1195,7 @@
         // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
             filterDateInput.value = getTodayDateString();
+            updateAllDatesBtnUI();
             updateLiveClock();
             setInterval(updateLiveClock, 1000);
             loadLocalData();
