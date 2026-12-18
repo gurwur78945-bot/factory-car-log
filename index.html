@@ -83,6 +83,12 @@
             </div>
         </header>
 
+        <!-- 구버전 Apps Script 경고 배너 (v3 미연결 시 자동 표시) -->
+        <div id="version-warning-banner" class="hidden mx-4 mt-3 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm">
+            <div class="font-black text-amber-800 mb-0.5">⚠ 구글 시트 스크립트 업데이트 필요</div>
+            <p>현재 연결된 구글 시트 URL이 <b>구버전</b>이라 이름 및 버스 관리가 시트에 저장되지 않습니다. Apps Script에서 <b>[배포 관리 → 수정 → 새 버전]</b>으로 배포하거나 ⚙ 설정에 새 URL을 입력해 주세요.</p>
+        </div>
+
         <!-- ========================================== -->
         <!-- [뷰 1] 일반 차량 출입 관리                  -->
         <!-- ========================================== -->
@@ -146,13 +152,14 @@
 
                 <!-- 운전자 / 방문자 이름 입력창 -->
                 <div class="mb-3">
+                    <label for="driver-name" class="block text-xs font-bold text-slate-600 mb-1">운전자 / 방문자 이름</label>
                     <input
                         type="text"
                         id="driver-name"
                         maxlength="20"
-                        placeholder="운전자 / 방문자 이름 입력 (선택)"
+                        placeholder="이름을 입력하세요 (입차 내역에 함께 표시)"
                         autocomplete="off"
-                        class="w-full bg-slate-50 border border-slate-300 rounded-2xl px-4 py-3 text-sm font-bold text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none transition"
+                        class="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-4 py-3 text-sm font-bold text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none transition"
                     />
                 </div>
 
@@ -531,19 +538,23 @@
                 <button type="button" id="close-settings-btn" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
             </div>
             <p class="text-xs text-slate-500 mb-3 leading-relaxed">
-                구글 Apps Script 웹 앱 URL을 입력하면 모든 기기에서 일반 출입 기록, 직원 차량, 버스 관리 내역을 실시간 공유합니다.
+                구글 Apps Script 웹 앱 URL을 입력하면 모든 기기에서 일반 출입 기록(이름 포함), 직원 차량, 버스 관리 내역을 실시간 공유합니다.
             </p>
             <label for="cloud-url-input" class="block text-xs font-bold text-slate-700 mb-1">구글 Apps Script 웹 앱 URL</label>
             <input
                 type="url"
                 id="cloud-url-input"
                 placeholder="https://script.google.com/macros/s/.../exec"
-                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-600 mb-3"
+                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-600 mb-2"
             />
-            <div class="grid grid-cols-2 gap-2">
+            <div id="settings-test-result" class="hidden mb-3 px-3 py-2 rounded-xl text-[11px] font-bold"></div>
+            <div class="grid grid-cols-2 gap-2 mb-2">
                 <button type="button" id="clear-cloud-url-btn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">기본 URL 복원</button>
                 <button type="button" id="save-cloud-url-btn" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">저장 및 연결</button>
             </div>
+            <button type="button" id="test-cloud-url-btn" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition">
+                서버 버전 및 연결 상태 점검
+            </button>
             <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
                 <span>카메라 번호판 자동 인식</span>
                 <span id="camera-status-badge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-bold">비활성화</span>
@@ -556,6 +567,7 @@
         // 0. 핵심 기능 설정 (구글 시트 URL 적용 완료)
         // ==========================================
         const DEFAULT_GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxRCzuMImkaH1-uCjMMLClGuf-PIec73qsF7TKBXwHJ6_Js4x9A-UYnJ6l34w5Sgy3I9g/exec';
+        const REQUIRED_SERVER_VERSION = 'v3';
         const ENABLE_CAMERA_LPR = false;
         const LPR_API_ENDPOINT = '';
 
@@ -568,7 +580,7 @@
         const BUS_STORAGE_KEY = 'woori_factory_bus_logs_v1';
         const CLOUD_URL_STORAGE_KEY = 'woori_factory_cloud_url_v1';
 
-        let activeMainTab = 'general'; // 'general' | 'bus'
+        let activeMainTab = 'general';
 
         // 일반 차량 상태
         let records = [];
@@ -579,8 +591,8 @@
 
         // 버스 관리 상태
         let busRecords = [];
-        let busDestBoard = 'N'; // 'Y' | 'N'
-        let busPartition = 'N'; // 'Y' | 'N'
+        let busDestBoard = 'N';
+        let busPartition = 'N';
         let isBusManualTime = false;
         let busShowAllDates = false;
         let busTypeFilter = 'ALL';
@@ -593,6 +605,7 @@
         const liveTimeEl = document.getElementById('live-time');
         const syncDotEl = document.getElementById('sync-dot');
         const syncStatusLabel = document.getElementById('sync-status-label');
+        const versionWarningBanner = document.getElementById('version-warning-banner');
         const navTabGeneral = document.getElementById('nav-tab-general');
         const navTabBus = document.getElementById('nav-tab-bus');
         const viewGeneral = document.getElementById('view-general');
@@ -668,6 +681,8 @@
         const cloudUrlInput = document.getElementById('cloud-url-input');
         const saveCloudUrlBtn = document.getElementById('save-cloud-url-btn');
         const clearCloudUrlBtn = document.getElementById('clear-cloud-url-btn');
+        const testCloudUrlBtn = document.getElementById('test-cloud-url-btn');
+        const settingsTestResult = document.getElementById('settings-test-result');
         const cameraStatusBadge = document.getElementById('camera-status-badge');
 
         const cameraLprBtn = document.getElementById('camera-lpr-btn');
@@ -735,14 +750,23 @@
         }
 
         function normalizeRecord(r) {
+            let rawName = String(r.driverName || '').replace(/^'/, '').trim();
+            let rawCreatedAt = Number(r.createdAt) || 0;
+
+            // 구버전 6열 행에서 타임스탬프(13자리 숫자)가 이름 칸으로 밀린 경우 자동 보정
+            if (/^\d{13}$/.test(rawName) && !rawCreatedAt) {
+                rawCreatedAt = Number(rawName);
+                rawName = '';
+            }
+
             return {
                 id: String(r.id || Date.now() + Math.random()),
                 date: normalizeDateStr(r.date),
                 time: normalizeTimeStr(r.time),
                 type: normalizeTypeStr(r.type),
                 carNumber: String(r.carNumber || '').replace(/^'/, '').trim(),
-                driverName: String(r.driverName || '').trim(),
-                createdAt: Number(r.createdAt) || Date.now()
+                driverName: rawName,
+                createdAt: rawCreatedAt || Date.now()
             };
         }
 
@@ -781,6 +805,7 @@
                 local: 'bg-slate-400',
                 syncing: 'bg-amber-400 animate-pulse',
                 connected: 'bg-emerald-400',
+                warning: 'bg-amber-400',
                 error: 'bg-red-500'
             };
             syncDotEl.className = 'w-2 h-2 rounded-full ' + (dotColors[state] || 'bg-slate-400');
@@ -823,7 +848,7 @@
             toastTimer = setTimeout(() => {
                 toast.classList.remove('opacity-100', 'translate-y-0');
                 toast.classList.add('opacity-0', 'translate-y-2');
-            }, 2400);
+            }, 2600);
         }
 
         function openConfirmModal(title, desc, confirmBtnText, onConfirm) {
@@ -903,6 +928,7 @@
             const url = getCloudUrl();
             if (!url) {
                 setSyncIndicator('local', '로컬 저장 모드');
+                versionWarningBanner.classList.add('hidden');
                 if (showMsg) showToast('상단 ⚙ 설정에서 구글 시트 URL을 연결하세요.');
                 return;
             }
@@ -914,7 +940,10 @@
 
                 const data = await res.json();
 
-                // 일반 차량 기록
+                // 서버 버전 검사 (v3가 아니면 경고 배너 표시)
+                const isLatestServer = data && data.version === REQUIRED_SERVER_VERSION;
+                versionWarningBanner.classList.toggle('hidden', isLatestServer);
+
                 const rawRecords = Array.isArray(data)
                     ? data
                     : (Array.isArray(data.records) ? data.records : null);
@@ -924,13 +953,11 @@
                     saveLocalRecords();
                 }
 
-                // 직원 제외 차량
                 if (data && Array.isArray(data.excluded)) {
                     excludedCars = data.excluded.map(n => String(n).replace(/^'/, '').trim()).filter(Boolean);
                     saveLocalExcluded();
                 }
 
-                // 버스 관리 기록 (Apps Script 업데이트 전이라면 기존 로컬 데이터 유지)
                 if (data && Array.isArray(data.busRecords)) {
                     busRecords = data.busRecords.filter(r => r && r.makerNo).map(normalizeBusRecord);
                     saveLocalBusRecords();
@@ -938,10 +965,16 @@
 
                 renderAll();
                 renderBusAll();
-                setSyncIndicator('connected', '인터넷 실시간 공유 중');
+
+                if (isLatestServer) {
+                    setSyncIndicator('connected', '실시간 공유 중 (v3)');
+                } else {
+                    setSyncIndicator('warning', '구버전 시트 연결됨');
+                }
+
                 if (showMsg) {
                     const countMsg = activeMainTab === 'bus' ? `버스 ${busRecords.length}건` : `일반 ${records.length}건`;
-                    showToast(`동기화 완료 (${countMsg})`);
+                    showToast(isLatestServer ? `동기화 완료 (${countMsg})` : `구버전 스크립트 감지됨 (${countMsg})`);
                 }
             } catch (e) {
                 console.error('동기화 오류:', e);
@@ -952,20 +985,37 @@
 
         async function sendToCloud(payload) {
             const url = getCloudUrl();
-            if (!url) return;
+            if (!url) return false;
             try {
-                setSyncIndicator('syncing', '서버 저장 중...');
+                setSyncIndicator('syncing', '시트 저장 중...');
                 const res = await fetch(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload)
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
-                setSyncIndicator('connected', '인터넷 실시간 공유 중');
+
+                const result = await res.json();
+                if (result.status !== 'ok') {
+                    throw new Error(result.message || '서버 처리 오류');
+                }
+                if (result.version !== REQUIRED_SERVER_VERSION) {
+                    versionWarningBanner.classList.remove('hidden');
+                    setSyncIndicator('warning', '구버전 시트 (업데이트 필요)');
+                    if (payload.action && payload.action.includes('BUS')) {
+                        showToast('구버전 스크립트라 버스 기록이 시트에 저장되지 않았습니다!', 'error');
+                    }
+                    return false;
+                }
+
+                versionWarningBanner.classList.add('hidden');
+                setSyncIndicator('connected', '실시간 공유 중 (v3)');
+                return true;
             } catch (e) {
                 console.error('클라우드 전송 오류:', e);
-                setSyncIndicator('error', '서버 전송 실패 (로컬 저장됨)');
-                showToast('구글 시트 전송 실패 (기기에만 저장됨)', 'error');
+                setSyncIndicator('error', '시트 저장 실패');
+                showToast('구글 시트 저장 실패: ' + e.message, 'error');
+                return false;
             }
         }
 
@@ -1080,13 +1130,12 @@
         // ==========================================
         // 6. 일반 차량: 입차 / 출차 / 렌더링
         // ==========================================
-        function isVehicleCurrentlyIn(fullPlate) {
+        function getLastVehicleRecord(fullPlate) {
             const normalizedTarget = fullPlate.replace(/\s+/g, '');
             const carLogs = records
                 .filter(r => r.carNumber.replace(/\s+/g, '') === normalizedTarget)
                 .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.createdAt - b.createdAt);
-            if (carLogs.length === 0) return false;
-            return carLogs[carLogs.length - 1].type === 'IN';
+            return carLogs.length > 0 ? carLogs[carLogs.length - 1] : null;
         }
 
         function clearInputs() {
@@ -1100,7 +1149,7 @@
             const front = carFrontInput.value.replace(/\D/g, '');
             const kor = carKorInput.value.trim();
             const back = carBackInput.value.replace(/\D/g, '');
-            const driverName = driverNameInput.value.trim();
+            let driverName = driverNameInput.value.trim();
 
             if (front.length < 2 || front.length > 3) {
                 showToast('앞자리 숫자(2~3자리)를 입력해주세요!', 'error');
@@ -1127,10 +1176,17 @@
                 return;
             }
 
-            if (type === 'OUT' && !isVehicleCurrentlyIn(fullPlate)) {
-                if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
-                showToast(`[${fullPlate}] 입차 기록이 없어 출차할 수 없습니다!`, 'error');
-                return;
+            const lastLog = getLastVehicleRecord(fullPlate);
+            if (type === 'OUT') {
+                if (!lastLog || lastLog.type !== 'IN') {
+                    if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
+                    showToast(`[${fullPlate}] 입차 기록이 없어 출차할 수 없습니다!`, 'error');
+                    return;
+                }
+                // 출차 시 이름을 비워두면 입차 때 기록한 이름을 자동으로 이어받음
+                if (!driverName && lastLog.driverName) {
+                    driverName = lastLog.driverName;
+                }
             }
 
             let recordTime = getCurrentTimeString();
@@ -1157,7 +1213,8 @@
             clearInputs();
             if (navigator.vibrate) navigator.vibrate(40);
 
-            showToast(`[${fullPlate}] ${type === 'IN' ? '입차' : '출차'} 완료 (${recordTime.slice(0, 5)})`, type === 'IN' ? 'in' : 'out');
+            const nameInfo = driverName ? ` · ${driverName}` : '';
+            showToast(`[${fullPlate}${nameInfo}] ${type === 'IN' ? '입차' : '출차'} 완료`, type === 'IN' ? 'in' : 'out');
             renderAll();
         }
 
@@ -1232,7 +1289,7 @@
                     <div class="py-10 text-center text-slate-400">
                         <div class="text-3xl mb-2">🚛</div>
                         <p class="text-sm font-bold">기록된 출입 내역이 없습니다.</p>
-                        <p class="text-xs mt-1">위에서 차량번호를 입력해 기록하세요.</p>
+                        <p class="text-xs mt-1">위에서 차량번호와 이름을 입력해 기록하세요.</p>
                         ${otherBtnHtml}
                     </div>`;
                 return;
@@ -1244,7 +1301,7 @@
                 const badgeText = isIn ? '입 차' : '출 차';
                 const borderAccent = isIn ? 'border-l-blue-600' : 'border-l-orange-500';
                 const nameTag = item.driverName
-                    ? `<span class="ml-1.5 text-xs font-bold text-slate-600 bg-slate-200/80 px-2 py-0.5 rounded-md">${escapeHtml(item.driverName)}</span>`
+                    ? `<span class="inline-flex items-center gap-1 ml-1.5 text-xs font-extrabold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg">👤 ${escapeHtml(item.driverName)}</span>`
                     : '';
 
                 return `
@@ -1252,7 +1309,7 @@
                         <div class="flex items-center gap-3">
                             <span class="px-2.5 py-1 rounded-xl text-xs font-black border ${badgeClass} shrink-0">${badgeText}</span>
                             <div>
-                                <div class="flex items-center flex-wrap">
+                                <div class="flex items-center flex-wrap gap-y-1">
                                     <span class="text-lg font-black tracking-wide text-slate-900 num-font leading-none">${escapeHtml(item.carNumber)}</span>
                                     ${nameTag}
                                 </div>
@@ -1298,13 +1355,12 @@
             });
         }
 
-        function isBusCurrentlyIn(makerNo) {
+        function getLastBusRecord(makerNo) {
             const normalizedTarget = makerNo.replace(/\s+/g, '').toUpperCase();
             const logs = busRecords
                 .filter(r => r.makerNo.replace(/\s+/g, '').toUpperCase() === normalizedTarget)
                 .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.createdAt - b.createdAt);
-            if (logs.length === 0) return false;
-            return logs[logs.length - 1].type === 'IN';
+            return logs.length > 0 ? logs[logs.length - 1] : null;
         }
 
         function clearBusInputs() {
@@ -1317,25 +1373,31 @@
         }
 
         function addBusRecord(type) {
-            const model = busModelSelect.value.trim();
+            let model = busModelSelect.value.trim();
             const makerNo = busMakerNoInput.value.trim();
-            const vin = busVinInput.value.trim().toUpperCase();
+            let vin = busVinInput.value.trim().toUpperCase();
 
-            if (!model) {
-                showToast('차종을 선택해주세요! (1116CE, 1609LE 등)', 'error');
-                busModelSelect.focus();
-                return;
-            }
             if (!makerNo) {
                 showToast('제작자 번호를 입력해주세요!', 'error');
                 busMakerNoInput.focus();
                 return;
             }
 
-            // 입고되지 않은 버스는 출고 불가
-            if (type === 'OUT' && !isBusCurrentlyIn(makerNo)) {
-                if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
-                showToast(`[${makerNo}] 입고 기록이 없어 출고할 수 없습니다!`, 'error');
+            const lastBus = getLastBusRecord(makerNo);
+
+            if (type === 'OUT') {
+                if (!lastBus || lastBus.type !== 'IN') {
+                    if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
+                    showToast(`[${makerNo}] 입고 기록이 없어 출고할 수 없습니다!`, 'error');
+                    return;
+                }
+                if (!model && lastBus.model) model = lastBus.model;
+                if (!vin && lastBus.vin) vin = lastBus.vin;
+            }
+
+            if (!model) {
+                showToast('차종을 선택해주세요! (1116CE, 1609LE 등)', 'error');
+                busModelSelect.focus();
                 return;
             }
 
@@ -1585,7 +1647,11 @@
         });
 
         // 설정 모달
-        openSettingsBtn.addEventListener('click', () => { cloudUrlInput.value = getCloudUrl(); settingsModal.classList.remove('hidden'); });
+        openSettingsBtn.addEventListener('click', () => {
+            cloudUrlInput.value = getCloudUrl();
+            settingsTestResult.classList.add('hidden');
+            settingsModal.classList.remove('hidden');
+        });
         closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
         saveCloudUrlBtn.addEventListener('click', () => {
             const url = cloudUrlInput.value.trim();
@@ -1600,6 +1666,33 @@
             settingsModal.classList.add('hidden');
             syncFromCloud(true);
             showToast('기본 구글 시트 URL로 복원되었습니다.');
+        });
+        testCloudUrlBtn.addEventListener('click', async () => {
+            const url = cloudUrlInput.value.trim();
+            settingsTestResult.classList.remove('hidden');
+            if (!url.startsWith('https://script.google.com/')) {
+                settingsTestResult.className = 'mb-3 px-3 py-2 rounded-xl text-[11px] font-bold bg-red-50 text-red-700 border border-red-200';
+                settingsTestResult.textContent = '❌ 올바른 구글 Apps Script URL이 아닙니다.';
+                return;
+            }
+            settingsTestResult.className = 'mb-3 px-3 py-2 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-600';
+            settingsTestResult.textContent = '연결 점검 중...';
+            try {
+                const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+                const data = await res.json();
+                if (data && data.version === REQUIRED_SERVER_VERSION) {
+                    const rc = Array.isArray(data.records) ? data.records.length : 0;
+                    const bc = Array.isArray(data.busRecords) ? data.busRecords.length : 0;
+                    settingsTestResult.className = 'mb-3 px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    settingsTestResult.textContent = `✅ 정상 연결 (최신 v3) · 일반 ${rc}건 / 버스 ${bc}건`;
+                } else {
+                    settingsTestResult.className = 'mb-3 px-3 py-2 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300';
+                    settingsTestResult.textContent = '⚠ 구버전 스크립트입니다. Apps Script에서 [배포 관리 → 새 버전] 배포가 필요합니다.';
+                }
+            } catch (e) {
+                settingsTestResult.className = 'mb-3 px-3 py-2 rounded-xl text-[11px] font-bold bg-red-50 text-red-700 border border-red-200';
+                settingsTestResult.textContent = '❌ 연결 실패: 권한(모든 사용자) 및 URL을 확인하세요.';
+            }
         });
 
         // 일반 차량 시간 수정
