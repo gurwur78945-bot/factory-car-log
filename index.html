@@ -37,7 +37,7 @@
                         </svg>
                     </div>
                     <div>
-                        <h1 class="text-xl font-black tracking-tight leading-none">우리공장</h1>
+                        <h1 class="text-xl font-black tracking-tight leading-none">피라인 모터스</h1>
                         <div class="flex items-center gap-1.5 mt-1">
                             <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
                             <span id="sync-status-label" class="text-[11px] text-slate-300 font-medium">연결 확인 중...</span>
@@ -1009,7 +1009,7 @@
                 }
 
                 versionWarningBanner.classList.add('hidden');
-                setSyncIndicator('connected', '실시간 공유 중 (v3)');
+                setSyncIndicator('connected', '실시간 공유 중 ');
                 return true;
             } catch (e) {
                 console.error('클라우드 전송 오류:', e);
@@ -1684,7 +1684,7 @@
                     const rc = Array.isArray(data.records) ? data.records.length : 0;
                     const bc = Array.isArray(data.busRecords) ? data.busRecords.length : 0;
                     settingsTestResult.className = 'mb-3 px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
-                    settingsTestResult.textContent = `✅ 정상 연결 (최신 v3) · 일반 ${rc}건 / 버스 ${bc}건`;
+                    settingsTestResult.textContent = `✅ 정상 연결  · 일반 ${rc}건 / 버스 ${bc}건`;
                 } else {
                     settingsTestResult.className = 'mb-3 px-3 py-2 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300';
                     settingsTestResult.textContent = '⚠ 구버전 스크립트입니다. Apps Script에서 [배포 관리 → 새 버전] 배포가 필요합니다.';
